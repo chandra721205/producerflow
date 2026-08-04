@@ -1243,8 +1243,12 @@ export const TRADIEProducerFlowPrototypeRefined: React.FC<Props> = ({ onClose })
               ))}
             </motion.div>
           )}
-          {done && <GoldBtn onClick={() => go(SCREENS.harvest, { amt: R.quality, why: 'Quality Check Passed' })}>Proceed to Harvest Listing <ArrowRight className="w-5 h-5" /></GoldBtn>}
-          <GhostBtn onClick={() => go(SCREENS.aiQuality)}>Re-run Analysis</GhostBtn>
+          {done
+            ? <GoldBtn onClick={() => go(SCREENS.harvest, { amt: R.quality, why: 'Quality Check Passed' })}>Proceed to Harvest Listing <ArrowRight className="w-5 h-5" /></GoldBtn>
+            : <GoldBtn onClick={run}>Start AI Quality Scan <Sparkles className="w-5 h-5" /></GoldBtn>}
+          {done
+            ? <GhostBtn onClick={() => { setScanning(false); setDone(false); }}>Re-run Analysis</GhostBtn>
+            : <GhostBtn onClick={() => go(SCREENS.harvest)}>Skip Quality Check →</GhostBtn>}
         </div>
       </Wrap>
     );
@@ -1301,6 +1305,7 @@ export const TRADIEProducerFlowPrototypeRefined: React.FC<Props> = ({ onClose })
             )}
           </div>
           <GoldBtn onClick={() => go(SCREENS.lot, { amt: R.harvest, why: 'Harvest Listed' })} disabled={!form.quantity}>Create Lot & Tokenize <ArrowRight className="w-5 h-5" /></GoldBtn>
+          {!form.quantity && <GhostBtn onClick={() => go(SCREENS.lot)}>Skip — Enter Later →</GhostBtn>}
           <GhostBtn onClick={() => go(SCREENS.aiQuality)}>← Back to Quality Check</GhostBtn>
         </div>
       </Wrap>
@@ -1378,7 +1383,9 @@ export const TRADIEProducerFlowPrototypeRefined: React.FC<Props> = ({ onClose })
               </div>
             </motion.div>
           )}
-          {minted && <GoldBtn onClick={() => go(SCREENS.qrDocs)}>Manage QR & Documents <ArrowRight className="w-5 h-5" /></GoldBtn>}
+          {minted
+            ? <GoldBtn onClick={() => go(SCREENS.qrDocs)}>Manage QR & Documents <ArrowRight className="w-5 h-5" /></GoldBtn>
+            : <GhostBtn onClick={() => go(SCREENS.qrDocs)}>Skip Minting — Continue →</GhostBtn>}
         </div>
       </Wrap>
     );
@@ -1490,18 +1497,21 @@ export const TRADIEProducerFlowPrototypeRefined: React.FC<Props> = ({ onClose })
               <div><p className="text-xs font-medium text-gray-600">PDF/JPG Certificate</p><p className="text-xs text-gray-400">NABL · AGMARK · FSSAI accepted</p></div>
             </button>
           </div>
+          {requested && (
+            <div className="flex items-center gap-2 p-3 rounded-xl" style={{ backgroundColor: `${T.green}15` }}>
+              <CheckCircle className="w-5 h-5" style={{ color: T.green }} />
+              <p className="text-sm font-semibold" style={{ color: T.green }}>Request sent! Lab contacts you in 4 hours.</p>
+            </div>
+          )}
           {!requested ? (
-            <GoldBtn onClick={() => { setRequested(true); upd('samplingDone', true); addToks(R.sampling, 'Sampling Requested', 'Screen 18'); }}>
-              Request Lab Sampling <Chip amount={R.sampling} />
-            </GoldBtn>
+            <>
+              <GoldBtn onClick={() => { setRequested(true); upd('samplingDone', true); addToks(R.sampling, 'Sampling Requested', 'Screen 18'); }}>
+                Request Lab Sampling <Chip amount={R.sampling} />
+              </GoldBtn>
+              <GhostBtn onClick={() => go(SCREENS.storage)}>Skip Sampling — Choose Storage →</GhostBtn>
+            </>
           ) : (
-            <motion.div {...A.slideUp}>
-              <div className="flex items-center gap-2 p-3 rounded-xl mb-3" style={{ backgroundColor: `${T.green}15` }}>
-                <CheckCircle className="w-5 h-5" style={{ color: T.green }} />
-                <p className="text-sm font-semibold" style={{ color: T.green }}>Request sent! Lab contacts you in 4 hours.</p>
-              </div>
-              <GoldBtn onClick={() => go(SCREENS.storage)}>Choose Storage or Sell <ArrowRight className="w-5 h-5" /></GoldBtn>
-            </motion.div>
+            <GoldBtn onClick={() => go(SCREENS.storage)}>Choose Storage or Sell <ArrowRight className="w-5 h-5" /></GoldBtn>
           )}
         </div>
       </Wrap>
@@ -1626,9 +1636,14 @@ export const TRADIEProducerFlowPrototypeRefined: React.FC<Props> = ({ onClose })
               <Warehouse className="w-5 h-5" /> Book Warehouse Storage
             </GoldBtn>
           ) : (
-            <motion.div {...A.slideUp} className="flex items-center gap-2 p-4 rounded-xl" style={{ backgroundColor: `${T.green}15` }}>
-              <CheckCircle className="w-5 h-5" style={{ color: T.green }} />
-              <span className="text-sm font-bold" style={{ color: T.green }}>Booked! Warehouse Receipt being generated...</span>
+            <motion.div {...A.slideUp} className="space-y-3">
+              <div className="flex items-center gap-2 p-4 rounded-xl" style={{ backgroundColor: `${T.green}15` }}>
+                <CheckCircle className="w-5 h-5" style={{ color: T.green }} />
+                <span className="text-sm font-bold" style={{ color: T.green }}>Booked! Warehouse Receipt being generated...</span>
+              </div>
+              <GoldBtn onClick={() => go(SCREENS.sellMethod)}>
+                Choose Selling Method <ArrowRight className="w-5 h-5" />
+              </GoldBtn>
             </motion.div>
           )}
           <GhostBtn onClick={() => go(SCREENS.storage)}>← Back to Decision</GhostBtn>
@@ -1855,14 +1870,22 @@ export const TRADIEProducerFlowPrototypeRefined: React.FC<Props> = ({ onClose })
             <p className="text-xs text-gray-500">I agree to TRADIE Trade Terms & confirm sale details are correct.</p>
           </button>
           {!done ? (
-            <GoldBtn onClick={() => { setDone(true); addToks(R.trade, 'Sale Confirmed', 'Screen 24'); setTimeout(() => go(SCREENS.agent), 900); }}
-              disabled={otp.length < 6 || !agreed || !sent}>
-              <Lock className="w-5 h-5" /> Confirm Sale
-            </GoldBtn>
+            <>
+              <GoldBtn onClick={() => { setDone(true); addToks(R.trade, 'Sale Confirmed', 'Screen 24'); setTimeout(() => go(SCREENS.agent), 900); }}
+                disabled={!agreed}>
+                <Lock className="w-5 h-5" /> Confirm Sale
+              </GoldBtn>
+              {!agreed && <p className="text-center text-xs text-gray-400">Please accept the terms above to confirm</p>}
+            </>
           ) : (
-            <motion.div {...A.slideUp} className="flex items-center gap-2 p-4 rounded-xl" style={{ backgroundColor: `${T.green}15` }}>
-              <CheckCircle className="w-5 h-5" style={{ color: T.green }} />
-              <span className="text-sm font-bold" style={{ color: T.green }}>Sale Confirmed! Setting up agent...</span>
+            <motion.div {...A.slideUp} className="space-y-3">
+              <div className="flex items-center gap-2 p-4 rounded-xl" style={{ backgroundColor: `${T.green}15` }}>
+                <CheckCircle className="w-5 h-5" style={{ color: T.green }} />
+                <span className="text-sm font-bold" style={{ color: T.green }}>Sale Confirmed! Setting up agent...</span>
+              </div>
+              <GoldBtn onClick={() => go(SCREENS.agent)}>
+                Continue to Agent Setup <ArrowRight className="w-5 h-5" />
+              </GoldBtn>
             </motion.div>
           )}
         </div>
@@ -1947,13 +1970,21 @@ export const TRADIEProducerFlowPrototypeRefined: React.FC<Props> = ({ onClose })
             ))}
           </div>
           {!booked ? (
-            <GoldBtn onClick={() => { setBooked(true); upd('transport', sel !== null ? opts[sel] : null); setTimeout(() => go(SCREENS.delivery, { amt: R.logistics, why: 'Transport Booked' }), 900); }} disabled={sel === null}>
-              <Truck className="w-5 h-5" /> Book Transport
-            </GoldBtn>
+            <>
+              <GoldBtn onClick={() => { setBooked(true); upd('transport', sel !== null ? opts[sel] : null); setTimeout(() => go(SCREENS.delivery, { amt: R.logistics, why: 'Transport Booked' }), 900); }} disabled={sel === null}>
+                <Truck className="w-5 h-5" /> Book Transport
+              </GoldBtn>
+              {sel === null && <GhostBtn onClick={() => go(SCREENS.delivery)}>Skip — Arrange Separately →</GhostBtn>}
+            </>
           ) : (
-            <motion.div {...A.slideUp} className="flex items-center gap-2 p-4 rounded-xl" style={{ backgroundColor: `${T.green}15` }}>
-              <CheckCircle className="w-5 h-5" style={{ color: T.green }} />
-              <span className="text-sm font-bold" style={{ color: T.green }}>Transport booked! Tracking active.</span>
+            <motion.div {...A.slideUp} className="space-y-3">
+              <div className="flex items-center gap-2 p-4 rounded-xl" style={{ backgroundColor: `${T.green}15` }}>
+                <CheckCircle className="w-5 h-5" style={{ color: T.green }} />
+                <span className="text-sm font-bold" style={{ color: T.green }}>Transport booked! Tracking active.</span>
+              </div>
+              <GoldBtn onClick={() => go(SCREENS.delivery, { amt: R.logistics, why: 'Transport Booked' })}>
+                <Truck className="w-5 h-5" /> Track Delivery <ArrowRight className="w-5 h-5" />
+              </GoldBtn>
             </motion.div>
           )}
         </div>
@@ -2035,9 +2066,14 @@ export const TRADIEProducerFlowPrototypeRefined: React.FC<Props> = ({ onClose })
               </GoldBtn>
             </motion.div>
           ) : (
-            <motion.div {...A.slideUp} className="flex items-center gap-2 p-4 rounded-xl" style={{ backgroundColor: `${T.green}15` }}>
-              <CheckCircle className="w-5 h-5" style={{ color: T.green }} />
-              <span className="text-sm font-bold" style={{ color: T.green }}>Accepted! Processing Escrow payment...</span>
+            <motion.div {...A.slideUp} className="space-y-3">
+              <div className="flex items-center gap-2 p-4 rounded-xl" style={{ backgroundColor: `${T.green}15` }}>
+                <CheckCircle className="w-5 h-5" style={{ color: T.green }} />
+                <span className="text-sm font-bold" style={{ color: T.green }}>Accepted! Processing Escrow payment...</span>
+              </div>
+              <GoldBtn onClick={() => go(SCREENS.settlement)}>
+                <CreditCard className="w-5 h-5" /> Proceed to Settlement <ArrowRight className="w-5 h-5" />
+              </GoldBtn>
             </motion.div>
           )}
         </div>
@@ -2085,9 +2121,14 @@ export const TRADIEProducerFlowPrototypeRefined: React.FC<Props> = ({ onClose })
               <CreditCard className="w-5 h-5" /> Confirm & Receive Payment <Chip amount={R.payment} />
             </GoldBtn>
           ) : (
-            <motion.div {...A.slideUp} className="text-center p-4 rounded-xl" style={{ backgroundColor: `${T.green}15` }}>
-              <CheckCircle className="w-8 h-8 mx-auto mb-2" style={{ color: T.green }} />
-              <p className="text-sm font-bold" style={{ color: T.green }}>Payment processing! Arrives in 2–4 hours.</p>
+            <motion.div {...A.slideUp} className="space-y-3">
+              <div className="text-center p-4 rounded-xl" style={{ backgroundColor: `${T.green}15` }}>
+                <CheckCircle className="w-8 h-8 mx-auto mb-2" style={{ color: T.green }} />
+                <p className="text-sm font-bold" style={{ color: T.green }}>Payment processing! Arrives in 2–4 hours.</p>
+              </div>
+              <GoldBtn onClick={() => go(SCREENS.ledger)}>
+                <BookOpen className="w-5 h-5" /> View Ledger & Reports <ArrowRight className="w-5 h-5" />
+              </GoldBtn>
             </motion.div>
           )}
         </div>
