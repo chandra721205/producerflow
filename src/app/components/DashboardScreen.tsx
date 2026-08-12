@@ -108,6 +108,29 @@ export function DashboardScreen({
     },
   ];
 
+  // Mock appointments data for badge and quick-filter (local-only, no network requests)
+  const mockAppointments = [
+    { id: 'a1', title: 'Inspection - Batch R2024', status: 'Pending' },
+    { id: 'a2', title: 'Buyer Meeting', status: 'Active' },
+    { id: 'a3', title: 'Follow-up with Trader', status: 'Active' },
+    { id: 'a4', title: 'Transport Completed', status: 'Terminated' },
+    { id: 'a5', title: 'New Lead', status: 'Pending' },
+  ];
+
+  const [selectedStatus, setSelectedStatus] = useState<'all' | 'Pending' | 'Active' | 'Terminated'>('all');
+
+  const appointmentCounts = {
+    Pending: mockAppointments.filter((a) => a.status === 'Pending').length,
+    Active: mockAppointments.filter((a) => a.status === 'Active').length,
+    Terminated: mockAppointments.filter((a) => a.status === 'Terminated').length,
+  };
+
+  const filteredAppointments = selectedStatus === 'all' ? mockAppointments : mockAppointments.filter((a) => a.status === selectedStatus);
+
+  const toggleStatus = (status: 'Pending' | 'Active' | 'Terminated') => {
+    setSelectedStatus((prev) => (prev === status ? 'all' : status));
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#F7FAFC] via-[#E8F4FC] to-[#D9F2FF] pb-24">
       {/* Decorative Background Elements */}
@@ -362,6 +385,30 @@ export function DashboardScreen({
             >
               Quick Actions
             </h3>
+
+            {/* Appointment status quick-filter (local-only) */}
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => toggleStatus('Pending')}
+                className={`px-3 py-1 rounded-full text-sm ${selectedStatus === 'Pending' ? 'bg-[#FFD700]/20 text-[#003E6D]' : 'bg-transparent text-[#003E6D]/80'}`}
+              >
+                Pending ({appointmentCounts.Pending})
+              </button>
+
+              <button
+                onClick={() => toggleStatus('Active')}
+                className={`px-3 py-1 rounded-full text-sm ${selectedStatus === 'Active' ? 'bg-[#FFD700]/20 text-[#003E6D]' : 'bg-transparent text-[#003E6D]/80'}`}
+              >
+                Active ({appointmentCounts.Active})
+              </button>
+
+              <button
+                onClick={() => toggleStatus('Terminated')}
+                className={`px-3 py-1 rounded-full text-sm ${selectedStatus === 'Terminated' ? 'bg-[#FFD700]/20 text-[#003E6D]' : 'bg-transparent text-[#003E6D]/80'}`}
+              >
+                Terminated ({appointmentCounts.Terminated})
+              </button>
+            </div>
           </div>
 
           <ScrollArea className="w-full">
@@ -402,7 +449,40 @@ export function DashboardScreen({
             </div>
           </ScrollArea>
         </motion.div>
-      </motion.div>
+
+            {/* Conditional appointments list: visible only when a status filter is active (keeps layout identical when inactive) */}
+            {selectedStatus !== 'all' && (
+              <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.02 }}>
+                <Card className="mb-4 p-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <h3
+                      style={{
+                        fontFamily: "Poppins, sans-serif",
+                        fontWeight: 600,
+                        fontSize: "1rem",
+                        color: "#003E6D",
+                      }}
+                    >
+                      Appointments — {selectedStatus}
+                    </h3>
+                    <button onClick={() => setSelectedStatus('all')} className="text-sm text-[#003E6D]/70">
+                      Clear
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {filteredAppointments.map((app) => (
+                      <div key={app.id} className="flex items-center justify-between p-2 rounded-lg bg-white/60">
+                        <div>
+                          <div style={{ fontWeight: 600, color: '#003E6D' }}>{app.title}</div>
+                        </div>
+                        <div className="text-sm text-[#003E6D]/70">{app.status}</div>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              </motion.div>
+            )}
 
       {/* Bottom Navigation Bar */}
       <motion.div
