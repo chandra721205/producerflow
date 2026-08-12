@@ -1,0 +1,46 @@
+import React from 'react';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { PlaceholderScreen } from './PlaceholderScreen';
+import { SCREEN_ORDER } from './types';
+import type { RootStackParamList } from './types';
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
+
+/**
+ * RootNavigator — the single navigation stack carrying the entire
+ * 34-screen Figma flow (TRADIEProducerFlowPrototypeRefined.tsx).
+ *
+ * Architecture note: the Figma source drives the whole flow from ONE
+ * `screen: number` state variable + a `screenMap` lookup — effectively a
+ * single-container switch, not a multi-navigator app, and it has no
+ * modal/sheet navigation (every transition is a full-screen replace via
+ * `go(n)`). A single native-stack here is the closest structural
+ * equivalent: one ordered set of routes, pushed/popped by screen-level
+ * Next/Back/Skip actions exactly as the source's `go(n)` does. This
+ * preserves the graph, including its two conditional-navigation cases
+ * (Storage Decision -> Warehouse or Sell Method; Sell Method's
+ * state-dependent back target) and its one loop-back (Reports -> Crop
+ * Selection) — those are wired with real logic when each screen's
+ * actual navigation calls are implemented (not in this phase).
+ *
+ * Screen content is a placeholder in this phase — only the navigation
+ * graph (all 34 routes reachable + back-navigable) is being validated.
+ * Placeholders do not alter this route structure in any way.
+ */
+export function RootNavigator() {
+  return (
+    <Stack.Navigator initialRouteName="Language" screenOptions={{ headerShown: false }}>
+      {SCREEN_ORDER.map(({ number, route }) => (
+        <Stack.Screen key={route} name={route}>
+          {props => (
+            <PlaceholderScreen
+              navigation={props.navigation}
+              screenNumber={number}
+              routeName={route}
+            />
+          )}
+        </Stack.Screen>
+      ))}
+    </Stack.Navigator>
+  );
+}
