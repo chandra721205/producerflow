@@ -2,10 +2,37 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { PlaceholderScreen } from './PlaceholderScreen';
 import { DashboardScreen } from '../screens/DashboardScreen';
+import { LanguageScreen } from '../screens/LanguageScreen';
+import { RoleScreen } from '../screens/RoleScreen';
+import { WelcomeScreen } from '../screens/WelcomeScreen';
+import { CropSelectionScreen } from '../screens/CropSelectionScreen';
+import { FarmDetailsScreen } from '../screens/FarmDetailsScreen';
+import { CropCalendarScreen } from '../screens/CropCalendarScreen';
+import { ActivityLogScreen } from '../screens/ActivityLogScreen';
+import { InputsPurchaseScreen } from '../screens/InputsPurchaseScreen';
+import { EquipmentRentalScreen } from '../screens/EquipmentRentalScreen';
 import { SCREEN_ORDER } from './types';
-import type { RootStackParamList } from './types';
+import type { RootStackParamList, RootStackScreenName } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+
+// Phase 3C: routes with a real, implemented screen (S1-S10). Every other
+// route falls back to PlaceholderScreen below, pending Phase 3D-3F. This
+// lookup replaces Phase 3B's single-route ternary with a table that scales
+// to more screens without growing a branch chain — still exactly one
+// registration loop (SCREEN_ORDER.map below), one Stack.Screen per route.
+const IMPLEMENTED_SCREENS: Partial<Record<RootStackScreenName, React.ComponentType>> = {
+  Language: LanguageScreen,
+  Role: RoleScreen,
+  Welcome: WelcomeScreen,
+  Dashboard: DashboardScreen,
+  CropSelection: CropSelectionScreen,
+  FarmDetails: FarmDetailsScreen,
+  CropCalendar: CropCalendarScreen,
+  ActivityLog: ActivityLogScreen,
+  InputsPurchase: InputsPurchaseScreen,
+  EquipmentRental: EquipmentRentalScreen,
+};
 
 /**
  * RootNavigator — the single navigation stack carrying the entire
@@ -24,19 +51,21 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
  * Selection) — those are wired with real logic when each screen's
  * actual navigation calls are implemented (not in this phase).
  *
- * Screen content is a placeholder for 33 of the 34 routes. Phase 3B
- * resolved the DashboardScreen conflict (an orphaned, unrelated screen) by
- * implementing the real S4/Dashboard here — it is the only route below
- * that renders real content instead of PlaceholderScreen; S5-S34 remain
- * placeholders pending Phase 3C-3F.
+ * Screen content: Phase 3B implemented S4/Dashboard (resolving the
+ * orphaned DashboardScreen conflict). Phase 3C implements S1-S10
+ * (Language/Role/Welcome/CropSelection/FarmDetails/CropCalendar/
+ * ActivityLog/InputsPurchase/EquipmentRental — Dashboard already existed).
+ * S11-S34 remain PlaceholderScreen pending Phase 3D-3F.
  */
 export function RootNavigator() {
   return (
     <Stack.Navigator initialRouteName="Language" screenOptions={{ headerShown: false }}>
-      {SCREEN_ORDER.map(({ number, route }) =>
-        route === 'Dashboard' ? (
-          <Stack.Screen key={route} name={route} component={DashboardScreen} />
-        ) : (
+      {SCREEN_ORDER.map(({ number, route }) => {
+        const RealScreen = IMPLEMENTED_SCREENS[route];
+        if (RealScreen) {
+          return <Stack.Screen key={route} name={route} component={RealScreen} />;
+        }
+        return (
           <Stack.Screen key={route} name={route}>
             {props => (
               <PlaceholderScreen
@@ -46,8 +75,8 @@ export function RootNavigator() {
               />
             )}
           </Stack.Screen>
-        )
-      )}
+        );
+      })}
     </Stack.Navigator>
   );
 }
