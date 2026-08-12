@@ -43,12 +43,18 @@ export const colors = {
   sidebarBorder: '#ebecf0',
   sidebarRing: '#a9a9a9',
 
-  // Design-system tokens from web design-system/tokens.ts
-  gradientStart: '#F7FAFC',
-  gradientMiddle: '#E8F4FC',
-  gradientEnd: '#D9F2FF',
-  accentGold: '#FFD700',
-  accentGoldDark: '#FFC700',
+  // Design-system tokens from web design-system/tokens.ts.
+  // Phase 3B: the 3-stop gradientStart/Middle/End (#F7FAFC/#E8F4FC/#D9F2FF)
+  // previously here has been removed — TRADIEProducerFlowPrototypeRefined.tsx
+  // (the authoritative source for these components) defines only a 2-stop
+  // background gradient (#F7FAFC -> #D9F2FF, see `gradients.bg` below).
+  // The 3-stop version does exist in src/app/design-system/tokens.ts, but
+  // that is a different, broader token file, not this specific source —
+  // keeping it here risked a future screen reaching for the wrong one.
+  // Phase 3B: reconciled to TRADIEProducerFlowPrototypeRefined.tsx's exact
+  // `T.gold`/`T.goldDark` (source, not the broader design-system default).
+  accentGold: '#F4D03F',
+  accentGoldDark: '#F39C12',
   accentGoldLight: '#FFE55C',
   bluePrimary: '#003E6D',
   blueLight: '#0066B2',
@@ -73,14 +79,36 @@ export const colors = {
   borderLight: 'rgba(0, 62, 109, 0.1)',
   borderDefault: 'rgba(0, 62, 109, 0.2)',
   borderDark: 'rgba(0, 62, 109, 0.3)',
-  borderGold: '#FFD700',
+  borderGold: '#F4D03F',
   shadowSm: 'rgba(0, 0, 0, 0.05)',
   shadowMd: 'rgba(0, 0, 0, 0.10)',
   shadowLg: 'rgba(0, 0, 0, 0.15)',
   shadowXl: 'rgba(0, 0, 0, 0.20)',
   shadow2xl: 'rgba(0, 0, 0, 0.25)',
-  shadowGold: 'rgba(255, 215, 0, 0.3)',
-  shadowGoldLg: 'rgba(255, 215, 0, 0.4)',
+  shadowGold: 'rgba(244, 208, 63, 0.3)',
+  shadowGoldLg: 'rgba(244, 208, 63, 0.4)',
+} as const;
+
+// Phase 3B: additional tokens required for TRADIEProducerFlowPrototypeRefined
+// (ProducerFlow) component fidelity — not covered by the base palette above,
+// sourced directly from that file's local `T` object.
+export const flowColors = {
+  purple: '#8B5CF6',
+  grayDark: '#4A4A4A',
+  grayMid: '#9CA3AF',
+  grayLight: '#E5E7EB',
+  grayBg: '#F5F5F5',
+} as const;
+
+// RN has no CSS linear-gradient equivalent without an added dependency
+// (react-native-linear-gradient / expo-linear-gradient — not installed,
+// pending approval). These stop-arrays are ready for such a library;
+// components currently fall back to the first stop as a flat color.
+export const gradients = {
+  bg: { colors: ['#F7FAFC', '#D9F2FF'] as [string, string] },
+  gold: { colors: ['#F4D03F', '#F39C12'] as [string, string] },
+  blue: { colors: ['#003E6D', '#0066B3'] as [string, string] },
+  green: { colors: ['#27AE60', '#2ECC71'] as [string, string] },
 } as const;
 
 export const typography = {
@@ -267,7 +295,7 @@ export const shadows = {
     elevation: 12,
   },
   gold: {
-    shadowColor: '#FFD700',
+    shadowColor: '#F4D03F',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.3,
     shadowRadius: 30,
@@ -287,6 +315,8 @@ export const breakpoints = {
 
 export const theme = {
   colors,
+  flowColors,
+  gradients,
   typography,
   spacing,
   radius,

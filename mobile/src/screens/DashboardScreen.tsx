@@ -1,856 +1,350 @@
-import React, { useCallback, useEffect, useState } from "react";
-import {
-  Dimensions,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { theme } from "../theme";
+import React, { useEffect } from 'react';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { theme } from '../theme';
+import { useFlow } from '../state/FlowContext';
+import type { BottomTabId } from '../state/FlowContext';
+import { Wrap, WCard, GoldBtn, Chip, BNav } from '../components';
+import { SCREEN_ROUTE_BY_NUMBER } from '../navigation/types';
+import type { RootStackParamList } from '../navigation/types';
 
-const { colors, typography, spacing, radius, shadows } = theme;
+type Nav = NativeStackNavigationProp<RootStackParamList>;
 
-type TabId = "home" | "trades" | "wallet" | "profile";
-type AppointmentStatus = "Pending" | "Active" | "Terminated";
-type AppointmentFilter = "all" | AppointmentStatus;
+// Icon fidelity: no dependency installed (per direction) — see per-item
+// comments below for which glyphs are colorable text characters vs emoji
+// fallbacks (documented gaps), matching the approach used in components/.
 
-type AIInsight = {
-  id: string;
-  icon: string;
-  title: string;
-  description: string;
-  value: string;
-  change: number;
-  trend: "up" | "down";
-  state: "idle" | "loading" | "updated" | "error";
-  lastUpdated: string;
-};
+const STATS = [
+  { label: 'Lots', value: '3', glyph: '\u{1F4E6}', color: theme.colors.accentGold }, // 📦 Package — emoji, no colorable equivalent
+  { label: 'Orders', value: '1', glyph: '\u{1F6D2}', color: theme.colors.statusSuccess }, // 🛒 ShoppingCart — emoji
+  { label: 'Revenue', value: '₹2.4L', glyph: '$', color: theme.colors.bluePrimary }, // $ DollarSign — colorable, close match
+];
 
-interface DashboardScreenProps {
-  userName?: string;
-  commitCoins?: number;
-  onBack?: () => void;
+interface QuickAction {
+  label: string;
+  glyph: string;
+  screenNumber: number;
+  color: string;
 }
 
-export function DashboardScreen({
-  userName = "Rajesh Kumar",
-  commitCoins: initialCoins = 75,
-  onBack,
-}: DashboardScreenProps) {
-  const [activeTab, setActiveTab] = useState<TabId>("home");
-  const [commitCoins, setCommitCoins] = useState(initialCoins);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [autoRefresh, setAutoRefresh] = useState(false);
-  const [showCoinAnimation, setShowCoinAnimation] = useState(false);
-  const [selectedStatus, setSelectedStatus] = useState<AppointmentFilter>("all");
-  const [aiInsights, setAiInsights] = useState<AIInsight[]>([ 
-    {
-      id: "demand",
-      icon: "📊",
-      title: "Demand & Supply Trends",
-      description: "Live commodity trend overview",
-      value: "High Demand",
-      change: 12.5,
-      trend: "up",
-      state: "idle",
-      lastUpdated: "Just now",
-    },
-    {
-      id: "sell",
-      icon: "🧠",
-      title: "Best Time to Sell",
-      description: "AI suggests optimal sell window",
-      value: "Next 48 hours",
-      change: 8.3,
-      trend: "up",
-      state: "idle",
-      lastUpdated: "2 min ago",
-    },
-    {
-      id: "advances",
-      icon: "💰",
-      title: "Advances Issued",
-      description: "Total advances this month",
-      value: "₹45,000",
-      change: 15.2,
-      trend: "up",
-      state: "idle",
-      lastUpdated: "5 min ago",
-    },
-    {
-      id: "settlements",
-      icon: "📈",
-      title: "Pending Settlements",
-      description: "Awaiting settlement completion",
-      value: "3 Pending",
-      change: -5.1,
-      trend: "down",
-      state: "idle",
-      lastUpdated: "10 min ago",
-    },
-  ]);
+// Source S4 (lines 425-430): qa array — New Crop->crop(5), Activities->activity(8),
+// Inputs->inputs(9), Services->services(12).
+const QUICK_ACTIONS: QuickAction[] = [
+  { label: 'New Crop', glyph: '\u{1F331}', screenNumber: 5, color: theme.colors.statusSuccess }, // 🌱 Sprout — emoji
+  { label: 'Activities', glyph: '☰', screenNumber: 8, color: theme.colors.accentGoldDark }, // ☰ approximates Activity — colorable
+  { label: 'Inputs', glyph: '▤', screenNumber: 9, color: theme.colors.bluePrimary }, // ▤ approximates Layers — colorable
+  { label: 'Services', glyph: '⚙', screenNumber: 12, color: theme.flowColors.purple }, // ⚙ Settings — colorable, close match
+];
 
-  const mockAppointments: Array<{ id: string; title: string; status: AppointmentStatus }> = [
-    { id: "a1", title: "Inspection - Batch R2024", status: "Pending" },
-    { id: "a2", title: "Buyer Meeting", status: "Active" },
-    { id: "a3", title: "Follow-up with Trader", status: "Active" },
-    { id: "a4", title: "Transport Completed", status: "Terminated" },
-    { id: "a5", title: "New Lead", status: "Pending" },
-  ];
+// Source S4 (lines 495-499): hardcoded recent-activity rows, unchanged from source.
+const RECENT_ACTIVITY = [
+  { glyph: '\u{1F33E}', text: 'Wheat Lot #L4521 listed', time: '2h ago', tokens: 5 },
+  { glyph: '✅', text: 'Quality check passed — Grade A', time: '1d ago', tokens: 10 },
+  { glyph: '\u{1F4B0}', text: 'Payment ₹45,000 received', time: '2d ago', tokens: 20 },
+];
 
-  const appointmentCounts: Record<AppointmentStatus, number> = {
-    Pending: mockAppointments.filter((appointment) => appointment.status === "Pending").length,
-    Active: mockAppointments.filter((appointment) => appointment.status === "Active").length,
-    Terminated: mockAppointments.filter((appointment) => appointment.status === "Terminated").length,
-  };
+/**
+ * S4 — Dashboard. Direct port of TRADIEProducerFlowPrototypeRefined.tsx's
+ * `S4` (lines 419-514): main producer hub — custom header (not the shared
+ * `Hdr`, matching source which doesn't use it here either), Grok AI insight
+ * banner, wallet card, 3 stat tiles, Quick Actions grid, recent-activity
+ * list, "Start New Crop Season" CTA, and the 5-tab `BNav`.
+ *
+ * Resolves the Phase 1B/3B DashboardScreen conflict: replaces the deleted
+ * orphaned "Appointments" screen (unrelated to ProducerFlow) with the true
+ * S4 implementation. This is the only screen implemented in Phase 3B —
+ * S5-S34 remain PlaceholderScreen.
+ */
+export function DashboardScreen() {
+  const navigation = useNavigation<Nav>();
+  const { wallet, role, activeNav, setActiveNav, addToks, screenToksRef } = useFlow();
 
-  const filteredAppointments =
-    selectedStatus === "all"
-      ? mockAppointments
-      : mockAppointments.filter((appointment) => appointment.status === selectedStatus);
-
-  const toggleStatus = (status: AppointmentStatus) => {
-    setSelectedStatus((prev) => (prev === status ? "all" : status));
-  };
-
-  const refreshData = useCallback(() => {
-    setIsRefreshing(true);
-    setAiInsights((prev) =>
-      prev.map((insight) => ({
-        ...insight,
-        state: "loading",
-      })),
-    );
-
-    setTimeout(() => {
-      setAiInsights((prev) =>
-        prev.map((insight) => {
-          const newChange = parseFloat((Math.random() * 20 - 5).toFixed(1));
-          return {
-            ...insight,
-            change: newChange,
-            trend: newChange > 0 ? "up" : "down",
-            state: "updated",
-            lastUpdated: "Just now",
-          };
-        }),
-      );
-      setIsRefreshing(false);
-
-      setTimeout(() => {
-        setAiInsights((prev) =>
-          prev.map((insight) => ({
-            ...insight,
-            state: "idle",
-          })),
-        );
-      }, 2000);
-    }, 1500);
+  // Source lines 296-299: one-time "Daily Login" token award (R.login = 5,
+  // source line 139) on Dashboard entry. Source guards this with
+  // `screenToksRef` (a Set that lives for the whole app session) so it can
+  // never fire twice even if `screen`/this component re-renders or the
+  // user revisits S4 later — `screenToksRef` lives in FlowContext (above
+  // this component, Phase 3B), so the same guarantee holds here: the
+  // effect's dependency array is empty (fires once per mount), and the ref
+  // check makes even a hypothetical remount a no-op after the first award.
+  useEffect(() => {
+    if (!screenToksRef.current.has(4)) {
+      screenToksRef.current.add(4);
+      addToks(5, 'Daily Login', 'Screen 4');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (!autoRefresh) {
-      return;
-    }
-
-    const interval = setInterval(() => {
-      refreshData();
-    }, 10000);
-
-    return () => clearInterval(interval);
-  }, [autoRefresh, refreshData]);
-
-  const addCoins = (amount: number) => {
-    setShowCoinAnimation(true);
-    setTimeout(() => {
-      setCommitCoins((prev) => prev + amount);
-      setShowCoinAnimation(false);
-    }, 800);
+  const goToScreen = (screenNumber: number) => {
+    // React Navigation's `navigate()` overloads are per-literal-route-name;
+    // they don't accept a route-name value typed as the `RootStackScreenName`
+    // union even though every member is individually valid — a known typing
+    // limitation, not a runtime issue. `as never` is the standard workaround.
+    navigation.navigate(SCREEN_ROUTE_BY_NUMBER[screenNumber] as never);
   };
 
-  const formattedDate = new Date().toLocaleDateString("en-US", {
-    weekday: "long",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+  // Source line 480: every Quick Action (and the bottom CTA) sets
+  // activeNav='crops' unconditionally, regardless of which action was
+  // tapped — preserved exactly as-is (not "fixed"; it reads as deliberate
+  // source behavior, not dead/broken code).
+  const goQuickAction = (screenNumber: number) => {
+    setActiveNav('crops');
+    goToScreen(screenNumber);
+  };
 
-  const initials = userName
-    .split(" ")
-    .map((segment) => segment[0])
-    .join("")
-    .toUpperCase();
-
-  const tabItems: Array<{ id: TabId; label: string; icon: string }> = [
-    { id: "home", label: "Home", icon: "🏠" },
-    { id: "trades", label: "Trades", icon: "📈" },
-    { id: "wallet", label: "Wallet", icon: "💼" },
-    { id: "profile", label: "Profile", icon: "👤" },
-  ];
+  // BNav's onNav(id, n): n is a screen NUMBER, matching source's `nav(id, n)`
+  // (line 307) — converted to a route name via SCREEN_ROUTE_BY_NUMBER.
+  const goTab = (id: BottomTabId, screenNumber: number) => {
+    setActiveNav(id);
+    goToScreen(screenNumber);
+  };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <View style={styles.background} />
-      <View style={styles.decorativeCircleGold} />
-      <View style={styles.decorativeCircleBlue} />
-
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <View style={styles.topSection}>
-          {onBack ? (
-            <Pressable onPress={onBack} style={styles.backButton}>
-              <Text style={styles.backButtonIcon}>←</Text>
-            </Pressable>
-          ) : null}
-
-          <View style={styles.greetingRow}>
-            <View style={styles.profileRow}>
-              <View style={styles.avatarWrapper}>
-                <View style={styles.avatarCircle}>
-                  <Text style={styles.avatarInitials}>{initials}</Text>
-                </View>
-              </View>
-              <View>
-                <Text style={styles.greetingLabel}>Welcome back,</Text>
-                <Text style={styles.greetingTitle}>{userName.split(" ")[0]}!</Text>
-              </View>
-            </View>
-
+    <Wrap style={styles.wrapOverride}>
+      {/* Custom sticky header — source does not use the shared Hdr component
+          on S4 (lines 433-452); it has its own bespoke layout. */}
+      <View style={styles.header}>
+        <View style={styles.headerRow}>
+          <View style={styles.headerLeft}>
             <View style={styles.logoCircle}>
-              <Text style={styles.logoEmoji}>✨</Text>
+              <Text style={styles.logoGlyph}>{'\u{1F343}'}</Text>
             </View>
-          </View>
-
-          <View style={styles.topActionsRow}>
-            <Pressable
-              style={[
-                styles.iconButton,
-                autoRefresh ? styles.autoRefreshActive : null,
-              ]}
-              onPress={() => setAutoRefresh((prev) => !prev)}>
-              <Text style={[styles.iconButtonText, autoRefresh ? styles.autoRefreshText : null]}>🧠</Text>
-            </Pressable>
-            <Pressable style={styles.iconButton} onPress={refreshData}>
-              <Text style={styles.iconButtonText}>{isRefreshing ? "⟳" : "⟳"}</Text>
-            </Pressable>
-          </View>
-        </View>
-
-        <View style={styles.walletCard}>
-          <View style={styles.walletCardHeader}>
             <View>
-              <Text style={styles.walletLabel}>Your Wallet</Text>
-              <View style={styles.walletValueRow}>
-                <Text style={styles.walletEmoji}>💰</Text>
-                <Text style={styles.walletValue}>{commitCoins}</Text>
-                <Text style={styles.walletSubtitle}>Commit Coins</Text>
-              </View>
+              <Text style={styles.brand}>TRADIE</Text>
+              <Text style={styles.roleText}>
+                {'\u{1F33E}'} {role || 'Producer'} Dashboard
+              </Text>
             </View>
-            <TouchableOpacity style={styles.walletActionButton}>
-              <Text style={styles.walletActionIcon}>→</Text>
+          </View>
+          <View style={styles.headerRight}>
+            <TouchableOpacity style={styles.iconBtn} onPress={() => goToScreen(32)} activeOpacity={0.8}>
+              <Text style={styles.bellGlyph}>{'\u{1F514}'}</Text>
+              <View style={styles.unreadDot} />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.avatar} onPress={() => goToScreen(33)} activeOpacity={0.8}>
+              <Text style={styles.avatarText}>RK</Text>
             </TouchableOpacity>
           </View>
-          <TouchableOpacity style={styles.walletLinkButton}>
-            <Text style={styles.walletLinkText}>View Transaction History →</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.taglineRow}>
-          <Text style={styles.taglineText}>
-            "Empowering producers, traders, and agents — powered by AI."
-          </Text>
-        </View>
-
-        <View style={styles.appointmentSection}>
-          <View style={styles.insightsHeaderRow}>
-            <Text style={styles.sectionHeading}>Appointments</Text>
-            <View style={styles.filterPillRow}>
-              {(["Pending", "Active", "Terminated"] as AppointmentStatus[]).map((status) => {
-                const isActive = selectedStatus === status;
-                return (
-                  <TouchableOpacity
-                    key={status}
-                    onPress={() => toggleStatus(status)}
-                    style={[styles.filterPill, isActive ? styles.filterPillActive : null]}>
-                    <Text style={[styles.filterPillText, isActive ? styles.filterPillTextActive : null]}>
-                      {status} ({appointmentCounts[status]})
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-
-          {selectedStatus !== "all" ? (
-            <View style={styles.appointmentListCard}>
-              <View style={styles.appointmentListHeader}>
-                <Text style={styles.appointmentListTitle}>Appointments — {selectedStatus}</Text>
-                <TouchableOpacity onPress={() => setSelectedStatus("all")}>
-                  <Text style={styles.appointmentListClear}>Clear</Text>
-                </TouchableOpacity>
-              </View>
-              {filteredAppointments.map((appointment) => (
-                <View key={appointment.id} style={styles.appointmentItem}>
-                  <Text style={styles.appointmentItemTitle}>{appointment.title}</Text>
-                  <Text style={styles.appointmentItemStatus}>{appointment.status}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-        </View>
-
-        <View style={styles.insightsHeaderRow}>
-          <View style={styles.insightsTitleRow}>
-            <Text style={styles.sectionHeading}>AI Insights</Text>
-            {autoRefresh ? <View style={styles.liveBadge}><Text style={styles.liveBadgeText}>Live</Text></View> : null}
-          </View>
-          <TouchableOpacity>
-            <Text style={styles.seeAllText}>See all</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.insightsGrid}>
-          {aiInsights.map((insight) => {
-            const trendColor = insight.trend === "up" ? colors.statusSuccess : colors.statusError;
-            return (
-              <View key={insight.id} style={styles.insightCard}>
-                {insight.state === "loading" ? <View style={styles.insightLoadingStripe} /> : null}
-                <View style={styles.insightRow}>
-                  <View style={styles.insightIconWrapper}>
-                    <Text style={styles.insightIcon}>{insight.icon}</Text>
-                  </View>
-                  <View style={styles.insightTextColumn}>
-                    <Text style={styles.insightTitle}>{insight.title}</Text>
-                    <Text style={styles.insightDescription}>{insight.description}</Text>
-                    <View style={styles.insightValueRow}>
-                      <Text style={styles.insightValue}>{insight.value}</Text>
-                      <View style={[styles.insightTrendBadge, { backgroundColor: `${trendColor}20` }]}> 
-                        <Text style={[styles.insightTrendText, { color: trendColor }]}> 
-                          {insight.trend === "up" ? "↗" : "↘"} {Math.abs(insight.change)}%
-                        </Text>
-                      </View>
-                    </View>
-                    <Text style={styles.insightTimestamp}>⏱ {insight.lastUpdated}</Text>
-                  </View>
-                </View>
-              </View>
-            );
-          })}
-        </View>
-
-        <TouchableOpacity style={styles.rewardButton} onPress={() => addCoins(3)}>
-          <Text style={styles.rewardButtonText}>✨ Simulate Coin Reward (+3)</Text>
-        </TouchableOpacity>
-      </ScrollView>
-
-      <View style={styles.bottomNav}> 
-        <View style={styles.bottomNavInner}>
-          {tabItems.map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <TouchableOpacity
-                key={tab.id}
-                onPress={() => setActiveTab(tab.id)}
-                style={styles.bottomNavItem}>
-                <View style={styles.bottomNavIconWrapper}>
-                  <Text style={[styles.bottomNavIcon, isActive ? styles.bottomNavIconActive : null]}>
-                    {tab.icon}
-                  </Text>
-                </View>
-                <Text style={[styles.bottomNavLabel, isActive ? styles.bottomNavLabelActive : null]}>{tab.label}</Text>
-              </TouchableOpacity>
-            );
-          })}
         </View>
       </View>
 
-      {showCoinAnimation ? <View style={styles.coinAnimationOverlay} /> : null}
-    </SafeAreaView>
+      <ScrollView contentContainerStyle={styles.content}>
+        {/* Grok AI Insight banner (source lines 454-463) — flat fallback for
+            gradientBlue pending a gradient library. */}
+        <View style={styles.aiBanner}>
+          <Text style={styles.aiSparkle}>{'✨'}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.aiLabel}>GROK AI INSIGHT</Text>
+            <Text style={styles.aiTitle}>Wheat prices {'↑'}8% in Punjab this week</Text>
+            <Text style={styles.aiSub}>Best listing window: next 5 days {'→'}</Text>
+          </View>
+        </View>
+
+        {/* WCard tap -> Ledger (source line 464), no activeNav change */}
+        <WCard wallet={wallet} onPress={() => goToScreen(30)} />
+
+        {/* Stat tiles (source lines 465-474) */}
+        <View style={styles.statsRow}>
+          {STATS.map(s => (
+            <View key={s.label} style={styles.statTile}>
+              <Text style={[styles.statGlyph, { color: s.color }]}>{s.glyph}</Text>
+              <Text style={styles.statValue}>{s.value}</Text>
+              <Text style={styles.statLabel}>{s.label}</Text>
+            </View>
+          ))}
+        </View>
+
+        {/* Quick Actions (source lines 475-489) */}
+        <View>
+          <Text style={styles.sectionTitle}>Quick Actions</Text>
+          <View style={styles.qaGrid}>
+            {QUICK_ACTIONS.map(a => (
+              <TouchableOpacity
+                key={a.label}
+                style={styles.qaBtn}
+                onPress={() => goQuickAction(a.screenNumber)}
+                activeOpacity={0.85}
+              >
+                <View style={[styles.qaIconWrap, { backgroundColor: `${a.color}18` }]}>
+                  <Text style={[styles.qaGlyph, { color: a.color }]}>{a.glyph}</Text>
+                </View>
+                <Text style={styles.qaLabel}>{a.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        {/* Recent Activity (source lines 490-506) — "View All" -> Reports,
+            no activeNav change (source line 493). */}
+        <View>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>Recent Activity</Text>
+            <TouchableOpacity onPress={() => goToScreen(31)}>
+              <Text style={styles.viewAll}>View All</Text>
+            </TouchableOpacity>
+          </View>
+          {RECENT_ACTIVITY.map((a, i) => (
+            <View key={i} style={styles.activityRow}>
+              <Text style={styles.activityGlyph}>{a.glyph}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.activityText} numberOfLines={1}>
+                  {a.text}
+                </Text>
+                <Text style={styles.activityTime}>{a.time}</Text>
+              </View>
+              <Chip amount={a.tokens} />
+            </View>
+          ))}
+        </View>
+
+        {/* Source lines 507-509: "Start New Crop Season" also sets
+            activeNav='crops', same as the Quick Actions. */}
+        <GoldBtn onPress={() => goQuickAction(5)}>
+          {'\u{1F331}'} Start New Crop Season {'→'}
+        </GoldBtn>
+      </ScrollView>
+
+      <BNav active={activeNav} onNav={goTab} onNotif={() => goToScreen(32)} />
+    </Wrap>
   );
 }
 
-const windowWidth = Dimensions.get("window").width;
-
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.gradientStart,
+  wrapOverride: {
+    paddingBottom: 0, // header/content/BNav manage their own spacing on this screen
   },
-  background: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: colors.gradientStart,
+  header: {
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    ...theme.shadows.sm,
   },
-  decorativeCircleGold: {
-    position: "absolute",
-    width: 240,
-    height: 240,
-    borderRadius: 120,
-    backgroundColor: "rgba(255, 215, 0, 0.1)",
-    top: -80,
-    left: -80,
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: theme.spacing[4],
+    paddingVertical: theme.spacing[3],
   },
-  decorativeCircleBlue: {
-    position: "absolute",
-    width: 240,
-    height: 240,
-    borderRadius: 120,
-    backgroundColor: "rgba(0, 62, 109, 0.1)",
-    bottom: -80,
-    right: -80,
-  },
-  scrollContent: {
-    paddingBottom: 140,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-  },
-  topSection: {
-    marginBottom: 24,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "rgba(255, 215, 0, 0.25)",
-    backgroundColor: "rgba(255, 255, 255, 0.9)",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 16,
-  },
-  backButtonIcon: {
-    fontSize: 18,
-    color: colors.accentGold,
-  },
-  greetingRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  profileRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  avatarWrapper: {
-    marginRight: 12,
-  },
-  avatarCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 2,
-    borderColor: colors.accentGold,
-    backgroundColor: colors.accentGold,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    elevation: 5,
-  },
-  avatarInitials: {
-    fontFamily: typography.fonts.heading,
-    fontSize: typography.sizes.md,
-    color: colors.textInverse,
-    fontWeight: "700",
-  },
-  greetingLabel: {
-    fontFamily: typography.fonts.subheading,
-    fontSize: typography.sizes.sm,
-    color: colors.bluePrimary,
-  },
-  greetingTitle: {
-    fontFamily: typography.fonts.subheading,
-    fontSize: typography.sizes['2xl'],
-    color: colors.bluePrimary,
-    fontWeight: "700",
-  },
+  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing[3] },
   logoCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.surfacePrimary,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.12,
-    shadowRadius: 20,
-    elevation: 6,
+    width: 36,
+    height: 36,
+    borderRadius: theme.radius.xl,
+    backgroundColor: theme.gradients.gold.colors[0],
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  logoEmoji: {
-    fontSize: 20,
-    color: colors.accentGold,
+  logoGlyph: { fontSize: 18 },
+  brand: {
+    fontFamily: theme.typography.fonts.heading,
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.extrabold,
+    color: theme.colors.bluePrimary,
   },
-  topActionsRow: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    gap: 12,
+  roleText: { fontSize: theme.typography.sizes.xs, color: theme.flowColors.grayMid },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing[2] },
+  iconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: theme.radius.xl,
+    backgroundColor: '#F9FAFB',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  iconButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "rgba(255,255,255,0.9)",
-    borderWidth: 1,
-    borderColor: colors.borderDefault,
-    alignItems: "center",
-    justifyContent: "center",
+  bellGlyph: { fontSize: 16 },
+  unreadDot: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 8,
+    height: 8,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.statusError,
   },
-  autoRefreshActive: {
-    borderColor: colors.accentGold,
-    backgroundColor: "rgba(255, 215, 0, 0.18)",
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.gradients.blue.colors[0],
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  iconButtonText: {
-    fontSize: 18,
-    color: colors.bluePrimary,
+  avatarText: { color: '#FFFFFF', fontWeight: '700', fontSize: theme.typography.sizes.xs },
+  content: {
+    padding: theme.spacing[4],
+    paddingBottom: theme.spacing[24], // clearance for the fixed BNav
+    gap: theme.spacing[4],
   },
-  autoRefreshText: {
-    color: colors.accentGold,
+  aiBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing[2],
+    padding: theme.spacing[4],
+    borderRadius: theme.radius.xl,
+    backgroundColor: theme.gradients.blue.colors[0],
   },
-  walletCard: {
-    borderRadius: radius['3xl'],
-    padding: 24,
-    marginBottom: 20,
-    backgroundColor: colors.surfacePrimary,
-    borderWidth: 1,
-    borderColor: "rgba(255, 215, 0, 0.18)",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.12,
-    shadowRadius: 25,
-    elevation: 10,
+  aiSparkle: { fontSize: 16, marginTop: 2 },
+  aiLabel: {
+    fontSize: theme.typography.sizes.xs,
+    fontWeight: theme.typography.weights.semibold,
+    color: '#FDE68A',
+    letterSpacing: 1,
+    marginBottom: 2,
   },
-  walletCardHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: 18,
-  },
-  walletLabel: {
-    fontFamily: typography.fonts.caption,
-    fontSize: typography.sizes.sm,
-    color: "rgba(0, 62, 109, 0.7)",
-    marginBottom: 6,
-  },
-  walletValueRow: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: 8,
-  },
-  walletEmoji: {
-    fontSize: 28,
-  },
-  walletValue: {
-    fontFamily: typography.fonts.subheading,
-    fontWeight: "700",
-    fontSize: typography.sizes['3xl'],
-    color: colors.bluePrimary,
-  },
-  walletSubtitle: {
-    fontFamily: typography.fonts.subheading,
-    fontSize: typography.sizes.lg,
-    fontWeight: "600",
-    color: colors.bluePrimary,
-  },
-  walletActionButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.9)",
-  },
-  walletActionIcon: {
-    fontSize: 18,
-    color: colors.bluePrimary,
-  },
-  walletLinkButton: {
-    alignSelf: "flex-start",
-  },
-  walletLinkText: {
-    fontFamily: typography.fonts.caption,
-    fontSize: typography.sizes.sm,
-    color: colors.bluePrimary,
-    textDecorationLine: "underline",
-  },
-  taglineRow: {
-    marginBottom: 24,
-    paddingHorizontal: 4,
-  },
-  taglineText: {
-    fontFamily: typography.fonts.caption,
-    fontSize: typography.sizes.sm,
-    color: "rgba(0, 62, 109, 0.7)",
-    lineHeight: typography.sizes.sm * typography.lineHeights.relaxed,
-    textAlign: "center",
-    fontStyle: "italic",
-  },
-  appointmentSection: {
-    marginBottom: 24,
-  },
-  filterPillRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "flex-end",
-    gap: 8,
-    marginTop: 8,
-  },
-  filterPill: {
-    borderRadius: radius.full,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    backgroundColor: "rgba(255,255,255,0.85)",
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-  },
-  filterPillActive: {
-    backgroundColor: "rgba(255, 215, 0, 0.18)",
-    borderColor: colors.accentGold,
-  },
-  filterPillText: {
-    fontFamily: typography.fonts.caption,
-    fontSize: typography.sizes.xs,
-    color: "rgba(0, 62, 109, 0.8)",
-  },
-  filterPillTextActive: {
-    color: colors.bluePrimary,
-    fontWeight: "600",
-  },
-  appointmentListCard: {
-    borderRadius: radius['2xl'],
-    backgroundColor: colors.surfacePrimary,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-    padding: 16,
-    marginTop: 8,
-  },
-  appointmentListHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 10,
-  },
-  appointmentListTitle: {
-    fontFamily: typography.fonts.subheading,
-    fontSize: typography.sizes.sm,
-    fontWeight: "600",
-    color: colors.bluePrimary,
-  },
-  appointmentListClear: {
-    fontFamily: typography.fonts.caption,
-    fontSize: typography.sizes.xs,
-    color: "rgba(0, 62, 109, 0.7)",
-  },
-  appointmentItem: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(0, 62, 109, 0.08)",
-  },
-  appointmentItemTitle: {
-    fontFamily: typography.fonts.caption,
-    fontSize: typography.sizes.sm,
-    color: colors.bluePrimary,
+  aiTitle: { fontSize: theme.typography.sizes.sm, fontWeight: theme.typography.weights.bold, color: '#FFFFFF' },
+  aiSub: { fontSize: theme.typography.sizes.xs, color: '#BFDBFE', marginTop: 2 },
+  statsRow: { flexDirection: 'row', gap: theme.spacing[3] },
+  statTile: {
     flex: 1,
-    marginRight: 8,
+    backgroundColor: '#FFFFFF',
+    borderRadius: theme.radius.xl,
+    padding: theme.spacing[3],
+    alignItems: 'center',
+    ...theme.shadows.sm,
   },
-  appointmentItemStatus: {
-    fontFamily: typography.fonts.caption,
-    fontSize: typography.sizes.xs,
-    color: "rgba(0, 62, 109, 0.7)",
+  statGlyph: { fontSize: 18, marginBottom: 4 },
+  statValue: { fontSize: theme.typography.sizes.md, fontWeight: theme.typography.weights.extrabold, color: theme.colors.bluePrimary },
+  statLabel: { fontSize: theme.typography.sizes.xs, color: theme.flowColors.grayMid },
+  sectionTitle: {
+    fontFamily: theme.typography.fonts.heading,
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.bluePrimary,
+    marginBottom: theme.spacing[3],
   },
-  insightsHeaderRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  insightsTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  sectionHeading: {
-    fontFamily: typography.fonts.subheading,
-    fontSize: typography.sizes.xl,
-    fontWeight: "600",
-    color: colors.bluePrimary,
-  },
-  liveBadge: {
-    borderRadius: radius.full,
-    backgroundColor: colors.accentGold,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  liveBadgeText: {
-    fontFamily: typography.fonts.caption,
-    fontSize: typography.sizes.xs,
-    fontWeight: "600",
-    color: colors.textInverse,
-  },
-  seeAllText: {
-    fontFamily: typography.fonts.caption,
-    fontSize: typography.sizes.sm,
-    color: "rgba(0, 62, 109, 0.6)",
-  },
-  insightsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    gap: 12,
-  },
-  insightCard: {
-    width: windowWidth / 2 - 24,
-    minWidth: 160,
-    borderRadius: radius['2xl'],
-    backgroundColor: colors.surfacePrimary,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-    padding: 18,
-    marginBottom: 12,
-    overflow: "hidden",
-  },
-  insightLoadingStripe: {
-    position: "absolute",
-    left: -80,
-    top: 0,
-    width: 120,
-    height: "100%",
-    backgroundColor: "rgba(255, 215, 0, 0.12)",
-    transform: [{ rotate: "25deg" }],
-  },
-  insightRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
-  },
-  insightIconWrapper: {
-    width: 56,
-    height: 56,
-    borderRadius: 24,
-    backgroundColor: colors.surfacePrimary,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.08,
-    shadowRadius: 14,
-    elevation: 3,
-  },
-  insightIcon: {
-    fontSize: 28,
-  },
-  insightTextColumn: {
+  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: theme.spacing[1] },
+  viewAll: { fontSize: theme.typography.sizes.xs, color: theme.colors.blueLight },
+  qaGrid: { flexDirection: 'row', gap: theme.spacing[2] },
+  qaBtn: {
     flex: 1,
+    alignItems: 'center',
+    gap: theme.spacing[2],
+    backgroundColor: '#FFFFFF',
+    borderRadius: theme.radius.xl,
+    paddingVertical: theme.spacing[3],
+    minHeight: 72,
+    ...theme.shadows.sm,
   },
-  insightTitle: {
-    fontFamily: typography.fonts.subheading,
-    fontSize: typography.sizes.base,
-    fontWeight: "600",
-    color: colors.bluePrimary,
-    marginBottom: 4,
-  },
-  insightDescription: {
-    fontFamily: typography.fonts.caption,
-    fontSize: typography.sizes.sm,
-    color: "rgba(0, 62, 109, 0.7)",
-    marginBottom: 10,
-  },
-  insightValueRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 8,
-    marginBottom: 10,
-  },
-  insightValue: {
-    fontFamily: typography.fonts.label,
-    fontSize: typography.sizes.base,
-    fontWeight: "700",
-    color: colors.bluePrimary,
-  },
-  insightTrendBadge: {
-    borderRadius: radius.full,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  insightTrendText: {
-    fontFamily: typography.fonts.label,
-    fontSize: typography.sizes.xs,
-    fontWeight: "600",
-  },
-  insightTimestamp: {
-    fontFamily: typography.fonts.caption,
-    fontSize: typography.sizes.xs,
-    color: "rgba(0, 62, 109, 0.5)",
-  },
-  rewardButton: {
-    marginTop: 12,
-    marginBottom: 40,
-    backgroundColor: "rgba(255, 215, 0, 0.16)",
-    borderRadius: radius.xl,
-    paddingVertical: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  rewardButtonText: {
-    fontFamily: typography.fonts.label,
-    fontSize: typography.sizes.base,
-    fontWeight: "700",
-    color: colors.bluePrimary,
-  },
-  bottomNav: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.6)",
-    backgroundColor: "rgba(255,255,255,0.88)",
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-  },
-  bottomNavInner: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  bottomNavItem: {
-    alignItems: "center",
-    width: (windowWidth - 64) / 4,
-  },
-  bottomNavIconWrapper: {
+  qaIconWrap: {
     width: 40,
     height: 40,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 4,
+    borderRadius: theme.radius.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  bottomNavIcon: {
-    fontSize: 20,
-    color: "rgba(0, 62, 109, 0.6)",
+  qaGlyph: { fontSize: 18 },
+  qaLabel: { fontSize: 10, color: theme.flowColors.grayMid },
+  activityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing[3],
+    backgroundColor: '#FFFFFF',
+    borderRadius: theme.radius.lg,
+    padding: theme.spacing[3],
+    marginBottom: theme.spacing[2],
+    ...theme.shadows.sm,
   },
-  bottomNavIconActive: {
-    color: colors.accentGold,
-  },
-  bottomNavLabel: {
-    fontFamily: typography.fonts.caption,
-    fontSize: typography.sizes.xs,
-    color: "rgba(0, 62, 109, 0.6)",
-  },
-  bottomNavLabelActive: {
-    color: colors.accentGold,
-    fontWeight: "600",
-  },
-  coinAnimationOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(255, 215, 0, 0.08)",
-  },
+  activityGlyph: { fontSize: 20 },
+  activityText: { fontSize: theme.typography.sizes.xs, fontWeight: theme.typography.weights.medium, color: theme.flowColors.grayDark },
+  activityTime: { fontSize: theme.typography.sizes.xs, color: theme.flowColors.grayMid },
 });

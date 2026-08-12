@@ -1,6 +1,7 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { PlaceholderScreen } from './PlaceholderScreen';
+import { DashboardScreen } from '../screens/DashboardScreen';
 import { SCREEN_ORDER } from './types';
 import type { RootStackParamList } from './types';
 
@@ -23,24 +24,30 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
  * Selection) — those are wired with real logic when each screen's
  * actual navigation calls are implemented (not in this phase).
  *
- * Screen content is a placeholder in this phase — only the navigation
- * graph (all 34 routes reachable + back-navigable) is being validated.
- * Placeholders do not alter this route structure in any way.
+ * Screen content is a placeholder for 33 of the 34 routes. Phase 3B
+ * resolved the DashboardScreen conflict (an orphaned, unrelated screen) by
+ * implementing the real S4/Dashboard here — it is the only route below
+ * that renders real content instead of PlaceholderScreen; S5-S34 remain
+ * placeholders pending Phase 3C-3F.
  */
 export function RootNavigator() {
   return (
     <Stack.Navigator initialRouteName="Language" screenOptions={{ headerShown: false }}>
-      {SCREEN_ORDER.map(({ number, route }) => (
-        <Stack.Screen key={route} name={route}>
-          {props => (
-            <PlaceholderScreen
-              navigation={props.navigation}
-              screenNumber={number}
-              routeName={route}
-            />
-          )}
-        </Stack.Screen>
-      ))}
+      {SCREEN_ORDER.map(({ number, route }) =>
+        route === 'Dashboard' ? (
+          <Stack.Screen key={route} name={route} component={DashboardScreen} />
+        ) : (
+          <Stack.Screen key={route} name={route}>
+            {props => (
+              <PlaceholderScreen
+                navigation={props.navigation}
+                screenNumber={number}
+                routeName={route}
+              />
+            )}
+          </Stack.Screen>
+        )
+      )}
     </Stack.Navigator>
   );
 }
