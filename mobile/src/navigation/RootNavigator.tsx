@@ -11,13 +11,23 @@ import { CropCalendarScreen } from '../screens/CropCalendarScreen';
 import { ActivityLogScreen } from '../screens/ActivityLogScreen';
 import { InputsPurchaseScreen } from '../screens/InputsPurchaseScreen';
 import { EquipmentRentalScreen } from '../screens/EquipmentRentalScreen';
+import { FinancialServicesScreen } from '../screens/FinancialServicesScreen';
+import { ServicesBookingScreen } from '../screens/ServicesBookingScreen';
+import { MediaCaptureScreen } from '../screens/MediaCaptureScreen';
+import { AIQualityScreen } from '../screens/AIQualityScreen';
+import { HarvestListingScreen } from '../screens/HarvestListingScreen';
+import { LotTokenizeScreen } from '../screens/LotTokenizeScreen';
+import { QRDocsScreen } from '../screens/QRDocsScreen';
+import { SamplingScreen } from '../screens/SamplingScreen';
+import { StorageDecisionScreen } from '../screens/StorageDecisionScreen';
+import { WarehouseScreen } from '../screens/WarehouseScreen';
 import { SCREEN_ORDER } from './types';
 import type { RootStackParamList, RootStackScreenName } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
-// Phase 3C: routes with a real, implemented screen (S1-S10). Every other
-// route falls back to PlaceholderScreen below, pending Phase 3D-3F. This
+// Phase 3D: routes with a real, implemented screen (S1-S20). Every other
+// route falls back to PlaceholderScreen below, pending Phase 3E-3F. This
 // lookup replaces Phase 3B's single-route ternary with a table that scales
 // to more screens without growing a branch chain — still exactly one
 // registration loop (SCREEN_ORDER.map below), one Stack.Screen per route.
@@ -32,6 +42,16 @@ const IMPLEMENTED_SCREENS: Partial<Record<RootStackScreenName, React.ComponentTy
   ActivityLog: ActivityLogScreen,
   InputsPurchase: InputsPurchaseScreen,
   EquipmentRental: EquipmentRentalScreen,
+  FinancialServices: FinancialServicesScreen,
+  ServicesBooking: ServicesBookingScreen,
+  MediaCapture: MediaCaptureScreen,
+  AIQuality: AIQualityScreen,
+  HarvestListing: HarvestListingScreen,
+  LotTokenize: LotTokenizeScreen,
+  QRDocs: QRDocsScreen,
+  Sampling: SamplingScreen,
+  StorageDecision: StorageDecisionScreen,
+  Warehouse: WarehouseScreen,
 };
 
 /**
@@ -46,16 +66,20 @@ const IMPLEMENTED_SCREENS: Partial<Record<RootStackScreenName, React.ComponentTy
  * equivalent: one ordered set of routes, pushed/popped by screen-level
  * Next/Back/Skip actions exactly as the source's `go(n)` does. This
  * preserves the graph, including its two conditional-navigation cases
- * (Storage Decision -> Warehouse or Sell Method; Sell Method's
- * state-dependent back target) and its one loop-back (Reports -> Crop
- * Selection) — those are wired with real logic when each screen's
- * actual navigation calls are implemented (not in this phase).
+ * (Storage Decision -> Warehouse or Sell Method — wired in Phase 3D's
+ * StorageDecisionScreen; Sell Method's state-dependent back target,
+ * still pending) and its one loop-back (Reports -> Crop Selection) —
+ * the remaining ones are wired with real logic when each screen's
+ * actual navigation calls are implemented.
  *
  * Screen content: Phase 3B implemented S4/Dashboard (resolving the
  * orphaned DashboardScreen conflict). Phase 3C implements S1-S10
  * (Language/Role/Welcome/CropSelection/FarmDetails/CropCalendar/
  * ActivityLog/InputsPurchase/EquipmentRental — Dashboard already existed).
- * S11-S34 remain PlaceholderScreen pending Phase 3D-3F.
+ * Phase 3D implements S11-S20 (FinancialServices/ServicesBooking/
+ * MediaCapture/AIQuality/HarvestListing/LotTokenize/QRDocs/Sampling/
+ * StorageDecision/Warehouse). S21-S34 remain PlaceholderScreen pending
+ * Phase 3E-3F.
  */
 export function RootNavigator() {
   return (
