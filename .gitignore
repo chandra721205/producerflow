@@ -1,5 +1,0 @@
-node_modules
-
-# Android signing credentials
-*.keystore
-*.jks
